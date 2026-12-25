@@ -14,6 +14,7 @@ class ConfigForm extends Form
             'options' => [
                 'label' => 'PID Service',
                 'value_options' => [
+                    'none' => 'None',
                     'ezid' => 'EZID (ARKs)',
                     'datacite' => 'DataCite (DOIs)',
                     'localark' => 'Local ARK',
@@ -21,7 +22,7 @@ class ConfigForm extends Form
             ],
             'attributes' => [
                 'id' => 'pid_service',
-                'required' => true,
+                'required' => false,
             ],
         ]);
 
