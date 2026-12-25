@@ -341,6 +341,9 @@ class Module extends AbstractModule
         // Set selected PID service
         $pidSelector = $services->get('PersistentIdentifiers\PIDSelectorManager');
         $pidSelectedService = $settings->get('pid_service');
+        if (empty($pidSelectedService) || $pidSelectedService === 'none' || !$pidSelector->has($pidSelectedService)) {
+            return;
+        }
         $pidService = $pidSelector->get($pidSelectedService);
 
         $pidTarget = $itemRepresentation->apiUrl();
@@ -411,6 +414,9 @@ class Module extends AbstractModule
         // Set selected PID service
         $pidSelector = $services->get('PersistentIdentifiers\PIDSelectorManager');
         $pidSelectedService = $settings->get('pid_service');
+        if (empty($pidSelectedService) || $pidSelectedService === 'none' || !$pidSelector->has($pidSelectedService)) {
+            return;
+        }
         $pidService = $pidSelector->get($pidSelectedService);
 
         $itemID = $itemRepresentation->id();

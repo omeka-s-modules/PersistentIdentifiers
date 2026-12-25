@@ -45,7 +45,7 @@ class IndexController extends AbstractActionController
 
         $form->setData([
             // Get/set main settings
-            'pid_service' => $this->settings->get('pid_service'),
+            'pid_service' => $this->settings->get('pid_service') ?: 'none',
             'pid_assign_all' => $this->settings->get('pid_assign_all'),
             'existing_pid_fields' => $this->settings->get('existing_pid_fields'),
             'pid_store_property' => $this->settings->get('pid_store_property'),
@@ -89,77 +89,85 @@ class IndexController extends AbstractActionController
         $view->setVariable('localArkForm', $localArkForm);
 
         if ($this->getRequest()->isPost()) {
-            $form->setData($this->params()->fromPost());
-            if ($form->isValid()) {
-
-                $formData = $form->getData();
-
-                // Set main settings
-                $this->settings->set('pid_service', $formData['pid_service']);
-                $this->settings->set('pid_assign_all', $formData['pid_assign_all']);
-                $this->settings->set('existing_pid_fields', $formData['existing_pid_fields']);
-                $this->settings->set('pid_store_property', $formData['pid_store_property']);
+            $postData = $this->params()->fromPost();
+            $form->setData($postData);
+            if (!$form->isValid()) {
+                $this->messenger()->addFormErrors($form);
+                return $view;
             }
 
-            $ezidForm->setData($this->params()->fromPost());
-            if ($ezidForm->isValid()) {
+            $formData = $form->getData();
+            $selectedService = $formData['pid_service'] ?: 'none';
 
-                $ezidFormData = $ezidForm->getData();
-
-                // Set ezid settings
-                $this->settings->set('ezid_shoulder', $ezidFormData['ezid-configuration']['ezid_shoulder']);
-                $this->settings->set('ezid_username', $ezidFormData['ezid-configuration']['ezid_username']);
-                $this->settings->set('ezid_password', $ezidFormData['ezid-configuration']['ezid_password']);
-            }
-
-            $dataciteForm->setData($this->params()->fromPost());
-            if ($dataciteForm->isValid()) {
-
-                $dataciteFormData = $dataciteForm->getData();
-
-                // Set datacite settings
-                $this->settings->set('datacite_prefix', $dataciteFormData['datacite-configuration']['datacite_prefix']);
-                $this->settings->set('datacite_username', $dataciteFormData['datacite-configuration']['datacite_username']);
-                $this->settings->set('datacite_password', $dataciteFormData['datacite-configuration']['datacite_password']);
-                $this->settings->set('datacite_title_property', $dataciteFormData['datacite-required-metadata']['datacite_title_property']);
-                $this->settings->set('datacite_creators_property', $dataciteFormData['datacite-required-metadata']['datacite_creators_property']);
-                $this->settings->set('datacite_publisher_property', $dataciteFormData['datacite-required-metadata']['datacite_publisher_property']);
-                $this->settings->set('datacite_publicationYear_property', $dataciteFormData['datacite-required-metadata']['datacite_publicationYear_property']);
-                $this->settings->set('datacite_resourceTypeGeneral_property', $dataciteFormData['datacite-required-metadata']['datacite_resourceTypeGeneral_property']);
-                $this->settings->set('datacite_subject_property', $dataciteFormData['datacite-optional-metadata']['datacite_subject_property']);
-                $this->settings->set('datacite_description_property', $dataciteFormData['datacite-optional-metadata']['datacite_description_property']);
-                $this->settings->set('datacite_language_property', $dataciteFormData['datacite-optional-metadata']['datacite_language_property']);
-                $this->settings->set('datacite_version_property', $dataciteFormData['datacite-optional-metadata']['datacite_version_property']);
-                $this->settings->set('datacite_rights_property', $dataciteFormData['datacite-optional-metadata']['datacite_rights_property']);
-                $this->settings->set('datacite_size_property', $dataciteFormData['datacite-optional-metadata']['datacite_size_property']);
-                $this->settings->set('datacite_format_property', $dataciteFormData['datacite-optional-metadata']['datacite_format_property']);
-            }
-
-            $localArkForm->setData($this->params()->fromPost());
-            if ($localArkForm->isValid()) {
-
-                $localArkFormData = $localArkForm->getData();
-
-                // Set local ARK settings, keeping only digits from the NAAN
-                $naan = preg_replace('/\D/', '', $localArkFormData['local-ark-configuration']['local_ark_naan']);
-                $this->settings->set('local_ark_naan', $naan);
-                $localArkForm->get('local-ark-configuration')
-                             ->get('local_ark_naan')
-                             ->setValue($naan);
-                $this->settings->set('local_ark_shoulder', $localArkFormData['local-ark-configuration']['local_ark_shoulder']);
-
-                // If shoulder was left blank, instantiate LocalARK to trigger
-                // auto-generation and persist it, then show the result in the form
-                if (empty($localArkFormData['local-ark-configuration']['local_ark_shoulder'])) {
-                    $pidSelector = $this->services->get('PersistentIdentifiers\PIDSelectorManager');
-                    $pidSelector->get('localark');
+            $serviceValid = true;
+            if ($selectedService === 'ezid') {
+                $ezidForm->setData($postData);
+                if ($ezidForm->isValid()) {
+                    $ezidFormData = $ezidForm->getData();
+                    $this->settings->set('ezid_shoulder', $ezidFormData['ezid-configuration']['ezid_shoulder']);
+                    $this->settings->set('ezid_username', $ezidFormData['ezid-configuration']['ezid_username']);
+                    $this->settings->set('ezid_password', $ezidFormData['ezid-configuration']['ezid_password']);
+                } else {
+                    $serviceValid = false;
+                    $this->messenger()->addFormErrors($ezidForm);
+                }
+            } elseif ($selectedService === 'datacite') {
+                $dataciteForm->setData($postData);
+                if ($dataciteForm->isValid()) {
+                    $dataciteFormData = $dataciteForm->getData();
+                    $this->settings->set('datacite_prefix', $dataciteFormData['datacite-configuration']['datacite_prefix']);
+                    $this->settings->set('datacite_username', $dataciteFormData['datacite-configuration']['datacite_username']);
+                    $this->settings->set('datacite_password', $dataciteFormData['datacite-configuration']['datacite_password']);
+                    $this->settings->set('datacite_title_property', $dataciteFormData['datacite-required-metadata']['datacite_title_property']);
+                    $this->settings->set('datacite_creators_property', $dataciteFormData['datacite-required-metadata']['datacite_creators_property']);
+                    $this->settings->set('datacite_publisher_property', $dataciteFormData['datacite-required-metadata']['datacite_publisher_property']);
+                    $this->settings->set('datacite_publicationYear_property', $dataciteFormData['datacite-required-metadata']['datacite_publicationYear_property']);
+                    $this->settings->set('datacite_resourceTypeGeneral_property', $dataciteFormData['datacite-required-metadata']['datacite_resourceTypeGeneral_property']);
+                    $this->settings->set('datacite_subject_property', $dataciteFormData['datacite-optional-metadata']['datacite_subject_property']);
+                    $this->settings->set('datacite_description_property', $dataciteFormData['datacite-optional-metadata']['datacite_description_property']);
+                    $this->settings->set('datacite_language_property', $dataciteFormData['datacite-optional-metadata']['datacite_language_property']);
+                    $this->settings->set('datacite_version_property', $dataciteFormData['datacite-optional-metadata']['datacite_version_property']);
+                    $this->settings->set('datacite_rights_property', $dataciteFormData['datacite-optional-metadata']['datacite_rights_property']);
+                    $this->settings->set('datacite_size_property', $dataciteFormData['datacite-optional-metadata']['datacite_size_property']);
+                    $this->settings->set('datacite_format_property', $dataciteFormData['datacite-optional-metadata']['datacite_format_property']);
+                } else {
+                    $serviceValid = false;
+                    $this->messenger()->addFormErrors($dataciteForm);
+                }
+            } elseif ($selectedService === 'localark') {
+                $localArkForm->setData($postData);
+                if ($localArkForm->isValid()) {
+                    $localArkFormData = $localArkForm->getData();
+                    // Set local ARK settings, keeping only digits from the NAAN
+                    $naan = preg_replace('/\D/', '', $localArkFormData['local-ark-configuration']['local_ark_naan']);
+                    $this->settings->set('local_ark_naan', $naan);
                     $localArkForm->get('local-ark-configuration')
-                                 ->get('local_ark_shoulder')
-                                 ->setValue($this->settings->get('local_ark_shoulder'));
+                                 ->get('local_ark_naan')
+                                 ->setValue($naan);
+                    $this->settings->set('local_ark_shoulder', $localArkFormData['local-ark-configuration']['local_ark_shoulder']);
+
+                    // If shoulder was left blank, instantiate LocalARK to trigger
+                    // auto-generation and persist it, then show the result in the form
+                    if (empty($localArkFormData['local-ark-configuration']['local_ark_shoulder'])) {
+                        $pidSelector = $this->services->get('PersistentIdentifiers\PIDSelectorManager');
+                        $pidSelector->get('localark');
+                        $localArkForm->get('local-ark-configuration')
+                                     ->get('local_ark_shoulder')
+                                     ->setValue($this->settings->get('local_ark_shoulder'));
+                    }
+                } else {
+                    $serviceValid = false;
+                    $this->messenger()->addFormErrors($localArkForm);
                 }
             }
 
-            $this->messenger()->addSuccess('Configuration and password updated');
+            if ($serviceValid) {
+                $this->settings->set('pid_service', $selectedService === 'none' ? '' : $selectedService);
+                $this->settings->set('pid_assign_all', $formData['pid_assign_all']);
+                $this->settings->set('existing_pid_fields', $formData['existing_pid_fields']);
+                $this->settings->set('pid_store_property', $formData['pid_store_property']);
+                $this->messenger()->addSuccess('Configuration and password updated');
+            }
         }
 
         return $view;
@@ -193,6 +201,9 @@ class IndexController extends AbstractActionController
 
         $pidSelector = $this->services->get('PersistentIdentifiers\PIDSelectorManager');
         $pidSelectedService = $this->settings->get('pid_service');
+        if (empty($pidSelectedService) || $pidSelectedService === 'none' || !$pidSelector->has($pidSelectedService)) {
+            return $response->setStatusCode(400);
+        }
         $pidService = $pidSelector->get($pidSelectedService);
 
         if ($this->params()->fromPost('toRemovePID')) {
